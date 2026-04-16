@@ -11,21 +11,21 @@ const TABS = [
   { id: "register", label: "Add Client", icon: UserPlus },
 ];
 
-const ManagementPage = ({ farmers, setFarmers, entries }) => {
+const ManagementPage = ({ clients, setClients, entries }) => {
   const [activeTab, setActiveTab] = useState("analytics");
 
-  const handleAddFarmer = (newFarmer) => {
-    setFarmers((prev) => {
-      const exists = prev.some((f) => f.id === newFarmer.id);
+  const handleAddClient = (newClient) => {
+    setClients((prev) => {
+      const exists = prev.some((c) => c.id === newClient.id);
       return exists
         ? prev
-        : [{ ...newFarmer, id: newFarmer._id || newFarmer.id }, ...prev];
+        : [{ ...newClient, id: newClient._id || newClient.id }, ...prev];
     });
   };
 
   return (
     <div
-      className="relative min-h-[calc(100vh-58px)] flex flex-col"
+      className="relative min-h-[calc(100vh-56px)] flex flex-col"
       style={{
         fontFamily: "'Sora', system-ui, sans-serif",
         background: "#F7F4EF",
@@ -64,11 +64,11 @@ const ManagementPage = ({ farmers, setFarmers, entries }) => {
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {[
               {
                 icon: Users,
-                label: `${farmers.length} Clients`,
+                label: `${clients.length} Clients`,
                 color: "#0D1B2A",
               },
               {
@@ -108,7 +108,7 @@ const ManagementPage = ({ farmers, setFarmers, entries }) => {
               }}
             >
               <tab.icon size={13} />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="hidden xs:inline sm:inline">{tab.label}</span>
             </button>
           ))}
         </div>
@@ -125,7 +125,7 @@ const ManagementPage = ({ farmers, setFarmers, entries }) => {
                 transition={{ duration: 0.2 }}
                 className="h-full overflow-y-auto pb-4"
               >
-                <BusinessAnalytics farmers={farmers} entries={entries} />
+                <BusinessAnalytics clients={clients} entries={entries} />
               </motion.div>
             )}
             {activeTab === "clients" && (
@@ -139,8 +139,8 @@ const ManagementPage = ({ farmers, setFarmers, entries }) => {
                 style={{ minHeight: "60vh" }}
               >
                 <ClientDirectory
-                  farmers={farmers}
-                  setFarmers={setFarmers}
+                  clients={clients}
+                  setClients={setClients}
                   entries={entries}
                 />
               </motion.div>
@@ -156,8 +156,8 @@ const ManagementPage = ({ farmers, setFarmers, entries }) => {
               >
                 <div className="w-full max-w-2xl">
                   <ClientRegistration
-                    farmers={farmers}
-                    onAddFarmer={handleAddFarmer}
+                    clients={clients}
+                    onAddClient={handleAddClient}
                   />
                 </div>
               </motion.div>

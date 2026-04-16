@@ -32,12 +32,10 @@ export const loginOwner = async (req, res) => {
     );
 
     if (!emailMatch || !passMatch) {
-      return res
-        .status(401)
-        .json({
-          success: false,
-          message: "Invalid credentials. Access denied.",
-        });
+      return res.status(401).json({
+        success: false,
+        message: "Invalid credentials. Access denied.",
+      });
     }
 
     const token = jwt.sign({ role: "owner", email: OWNER_EMAIL }, JWT_SECRET, {
@@ -63,44 +61,45 @@ export const createClient = async (req, res) => {
     const { name, phone, whatsapp, address, bankAccount, ifsc } = req.body;
 
     if (!name?.trim() || !phone?.trim() || !address?.trim()) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Name, phone, and address are required.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Name, phone, and address are required.",
+      });
     }
 
     if (!/^\d{10}$/.test(phone)) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Phone must be a valid 10-digit number.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Phone must be a valid 10-digit number.",
+      });
     }
 
     // Check for duplicate phone
     const existing = await ClientModel.findOne({ phone: phone.trim() });
     if (existing) {
-      return res
-        .status(409)
-        .json({
-          success: false,
-          message: `A client with phone ${phone} already exists (${existing.name}).`,
-        });
+      return res.status(409).json({
+        success: false,
+        message: `A client with phone ${phone} already exists (${existing.name}).`,
+      });
     }
 
-    // Generate unique serial ID — retry on collision
-    let serialId,
-      attempts = 0;
-    do {
-      const hex = crypto.randomBytes(3).toString("hex").toUpperCase();
-      serialId = `TJD-${hex}`;
-      const collision = await ClientModel.findOne({ serialId });
-      if (!collision) break;
-      attempts++;
-    } while (attempts < 5);
+    // Generate sequential serial ID (e.g., TD-00001)
+    // 1. Find the client with the highest numeric serialId
+    const lastClient = await ClientModel.findOne({
+      serialId: { $regex: /^TD-\d+$/ }, // Ignores old hex IDs if you have any
+    }).sort({ serialId: -1 });
+
+    // 2. Determine the next number
+    let nextNumber = 1;
+    if (lastClient && lastClient.serialId) {
+      const lastNumber = parseInt(lastClient.serialId.replace("TD-", ""), 10);
+      if (!isNaN(lastNumber)) {
+        nextNumber = lastNumber + 1;
+      }
+    }
+
+    // 3. Format it with leading zeros to always be 5 digits
+    const serialId = `TD-${String(nextNumber).padStart(5, "0")}`;
 
     const client = await ClientModel.create({
       serialId,
@@ -112,30 +111,26 @@ export const createClient = async (req, res) => {
       ifsc: ifsc?.trim().toUpperCase() || "",
     });
 
-    return res
-      .status(201)
-      .json({
-        success: true,
-        message: "Client registered successfully.",
-        data: client,
-      });
+    return res.status(201).json({
+      success: true,
+      message: "Client registered successfully.",
+      data: client,
+    });
   } catch (err) {
     if (err.code === 11000) {
       const field = Object.keys(err.keyPattern || {})[0] || "field";
-      return res
-        .status(409)
-        .json({
-          success: false,
-          message: `Duplicate ${field}. This client may already be registered.`,
-        });
+      return res.status(409).json({
+        success: false,
+        message: `Duplicate ${field}. This client may already be registered.`,
+      });
     }
     console.error("[createClient]", err.message);
-    return res
-      .status(500)
-      .json({ success: false, message: "Server error registering client." });
+    return res.status(500).json({
+      success: false,
+      message: "Server error registering client.",
+    });
   }
 };
-
 export const getAllClients = async (req, res) => {
   try {
     const { page = 1, limit = 200, search } = req.query;
@@ -207,13 +202,11 @@ export const addCollectionEntry = async (req, res) => {
       rate == null ||
       amount == null
     ) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message:
-            "All fields (farmerId, date, shift, ltrs, fat, snf, rate, amount) are required.",
-        });
+      return res.status(400).json({
+        success: false,
+        message:
+          "All fields (farmerId, date, shift, ltrs, fat, snf, rate, amount) are required.",
+      });
     }
 
     if (!["AM", "PM"].includes(shift)) {
@@ -223,21 +216,17 @@ export const addCollectionEntry = async (req, res) => {
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Date must be in YYYY-MM-DD format.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Date must be in YYYY-MM-DD format.",
+      });
     }
 
     if (parseFloat(ltrs) <= 0 || parseFloat(rate) <= 0) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Litres and rate must be positive values.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Litres and rate must be positive values.",
+      });
     }
 
     const client = await ClientModel.findById(farmerId);
@@ -265,13 +254,11 @@ export const addCollectionEntry = async (req, res) => {
       paid: paid || false,
     });
 
-    return res
-      .status(201)
-      .json({
-        success: true,
-        message: "Entry saved successfully.",
-        data: entry,
-      });
+    return res.status(201).json({
+      success: true,
+      message: "Entry saved successfully.",
+      data: entry,
+    });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(409).json({
@@ -318,21 +305,17 @@ export const markEntriesPaid = async (req, res) => {
   try {
     const { clientId, startDate, endDate } = req.body;
     if (!clientId || !startDate || !endDate) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "clientId, startDate, and endDate are required.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "clientId, startDate, and endDate are required.",
+      });
     }
 
     if (startDate > endDate) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "startDate cannot be after endDate.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "startDate cannot be after endDate.",
+      });
     }
 
     const result = await CollectionEntry.updateMany(
@@ -341,13 +324,11 @@ export const markEntriesPaid = async (req, res) => {
     );
 
     if (result.modifiedCount === 0) {
-      return res
-        .status(200)
-        .json({
-          success: true,
-          message: "No unpaid entries found in this date range.",
-          modifiedCount: 0,
-        });
+      return res.status(200).json({
+        success: true,
+        message: "No unpaid entries found in this date range.",
+        modifiedCount: 0,
+      });
     }
 
     return res.status(200).json({

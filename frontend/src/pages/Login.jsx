@@ -66,7 +66,7 @@ const LoginField = ({
 };
 
 const Login = () => {
-  const { axios, setUserToken, toast } = useAppContext();
+  const { axios, setUserToken, toast, navigate } = useAppContext();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -85,19 +85,38 @@ const Login = () => {
     }
     setError("");
     setIsLoading(true);
+
     try {
       const res = await axios.post("/api/owner/login", {
         email: email.trim(),
-        password,
+        password: password.trim(),
       });
+
       if (res.data.success) {
         setUserToken(res.data.token);
+        localStorage.setItem("userToken", res.data.token);
         toast.success(res.data.message || "Welcome back!");
+        navigate("/");
+      } else {
+        setError(
+          res.data.message || "Login failed. Please verify your details.",
+        );
       }
     } catch (err) {
-      const msg =
-        err.response?.data?.message || "Invalid credentials. Please try again.";
-      setError(msg);
+      console.error("Login request failed:", err);
+
+      if (err.response) {
+        setError(
+          err.response.data?.message ||
+            "Invalid credentials. Please try again.",
+        );
+      } else if (err.request) {
+        setError(
+          "Network error: Could not connect to the server. Please check your internet connection.",
+        );
+      } else {
+        setError("An unexpected error occurred. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }

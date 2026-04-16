@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import OperatorDashboard from "./pages/OperatorDashboard";
 import ManagementPage from "./pages/ManagementPage";
-import Login from "./pages/Login";
+import Login from "./pages/Login"; // 1. Re-imported the Login component
 import { useAppContext } from "./context/AppContext";
 
 const PAGES = [
@@ -42,11 +42,12 @@ const pageVariants = {
 };
 
 const App = () => {
-  const { userToken, logout, axios, toast } = useAppContext();
+  // 2. Changed isValidatingToken to 'loading' to match your AppContext
+  const { userToken, logout, axios, toast, loading } = useAppContext();
 
   const [activePage, setActivePage] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [farmers, setFarmers] = useState([]);
+  const [clients, setClients] = useState([]);
   const [entries, setEntries] = useState([]);
   const [isFetching, setIsFetching] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -64,17 +65,23 @@ const App = () => {
     };
   }, []);
 
+  // Central data fetch
   const fetchDashboardData = useCallback(async () => {
     if (!userToken) return;
     setIsFetching(true);
     try {
+      // 3. Added auth headers so the server doesn't reject the request
+      const authConfig = {
+        headers: { Authorization: `Bearer ${userToken}` },
+      };
+
       const [clientsRes, entriesRes] = await Promise.all([
-        axios.get("/api/owner/clients"),
-        axios.get("/api/owner/entries"),
+        axios.get("/api/owner/clients", authConfig),
+        axios.get("/api/owner/entries", authConfig),
       ]);
 
       if (clientsRes.data.success) {
-        setFarmers(
+        setClients(
           clientsRes.data.data.map((c) => ({ ...c, id: c._id || c.id })),
         );
       }
@@ -83,16 +90,14 @@ const App = () => {
           entriesRes.data.data.map((e) => ({
             ...e,
             id: e._id || e.id,
-            farmerId: e.clientId || e.farmerId,
+            clientId: e.clientId || e.farmerId,
           })),
         );
       }
       setLastSync(new Date());
     } catch (err) {
-      console.error("Dashboard fetch failed:", err);
-      // Let the AppContext interceptor handle 401s silently
       if (isOnline && err.response?.status !== 401) {
-        toast.error("Failed to sync data. Retrying...");
+        toast.error("Failed to sync data.");
       }
     } finally {
       setIsFetching(false);
@@ -103,33 +108,49 @@ const App = () => {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
-  // Background sync every 5 minutes
+  // Background auto-sync every 5 minutes
   useEffect(() => {
     if (!userToken) return;
-    const interval = setInterval(fetchDashboardData, 5 * 60 * 1000);
-    return () => clearInterval(interval);
+    const id = setInterval(fetchDashboardData, 5 * 60 * 1000);
+    return () => clearInterval(id);
   }, [userToken, fetchDashboardData]);
 
-  const navigate = (pageId) => {
+  const handleNavigate = (pageId) => {
     if (pageId === activePage) return;
     setDirection(pageId > activePage ? 1 : -1);
     setActivePage(pageId);
   };
 
-  // Derived stats
+  // Derived stats for header
   const todayStr = new Date().toISOString().split("T")[0];
   const todayEntries = entries.filter((e) => e.date === todayStr);
   const todayLitres = todayEntries.reduce((s, e) => s + (e.ltrs || 0), 0);
-  const pendingAmount = entries
-    .filter((e) => !e.paid)
-    .reduce((s, e) => s + (e.amount || 0), 0);
-
   const todayDateLabel = new Date().toLocaleDateString("en-IN", {
     weekday: "short",
     day: "2-digit",
     month: "long",
   });
 
+  // 4. Use the 'loading' state from context here
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F4EF]">
+        <div className="flex flex-col items-center gap-3">
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }}
+          >
+            <Droplets size={36} color="#C8891C" />
+          </motion.div>
+          <div className="text-[13px] font-bold uppercase tracking-widest text-[#0D1B2A]">
+            Verifying Session...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 5. Render the Login component directly instead of returning null
   if (!userToken) return <Login />;
 
   return (
@@ -139,23 +160,27 @@ const App = () => {
     >
       {/* ══ STICKY HEADER ══ */}
       <header className="sticky top-0 z-50 bg-[#0D1B2A] border-b border-white/5 shadow-[0_4px_24px_rgba(0,0,0,0.3)]">
-        <div className="px-3 sm:px-5 lg:px-6 h-14 sm:h-16 flex items-center gap-3 sm:gap-4">
+        <div className="px-3 sm:px-5 h-14 sm:h-16 flex items-center gap-2 sm:gap-4">
           {/* Brand */}
           <div className="flex items-center gap-2.5 shrink-0">
             <motion.div
-              whileHover={{ scale: 1.05, rotate: -3 }}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] flex items-center justify-center shadow-[0_0_16px_rgba(200,137,28,0.4)]"
+              whileHover={{ scale: 1.05 }}
+              className="w-8 h-8 rounded-[10px] overflow-hidden shrink-0"
             >
-              <img src="logo.jpeg" alt="" className=" rounded-full" />
+              <img
+                src="/logo.jpeg"
+                alt="Tejas Dairy"
+                className="w-full h-full object-cover"
+              />
             </motion.div>
-            <div className="hidden xs:block">
+            <div className="hidden sm:block">
               <div
-                className="font-black text-base sm:text-lg text-white leading-tight tracking-[-0.02em]"
+                className="font-black text-base text-white leading-tight tracking-[-0.02em]"
                 style={{ fontFamily: "'DM Serif Display', Georgia, serif" }}
               >
                 Tejas Dairy
               </div>
-              <div className="text-[8px] text-white/35 font-bold tracking-[0.14em] uppercase mt-0.5">
+              <div className="text-[8px] text-white/35 font-bold tracking-[0.14em] uppercase">
                 Management Suite
               </div>
             </div>
@@ -166,8 +191,8 @@ const App = () => {
             {PAGES.map((page) => (
               <button
                 key={page.id}
-                onClick={() => navigate(page.id)}
-                className="relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-[9px] border-none cursor-pointer text-xs sm:text-[13px] font-bold transition-all duration-200"
+                onClick={() => handleNavigate(page.id)}
+                className="relative flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-[9px] border-none cursor-pointer text-xs sm:text-[13px] font-bold transition-all duration-200"
                 style={{
                   color:
                     activePage === page.id
@@ -178,33 +203,17 @@ const App = () => {
                   fontFamily: "'Sora', system-ui, sans-serif",
                 }}
               >
-                {activePage === page.id && (
-                  <motion.div
-                    layoutId="tab-bg"
-                    className="absolute inset-0 rounded-[9px] bg-[#FAFAF5]"
-                    style={{ zIndex: -1 }}
-                  />
-                )}
                 <page.icon size={13} />
                 <span className="hidden sm:inline">{page.label}</span>
               </button>
             ))}
           </nav>
 
-          {/* Breadcrumb */}
-          <div className="hidden lg:flex items-center gap-1.5 text-white/30 text-[11px]">
-            <span className="text-white/55 font-semibold">
-              {PAGES[activePage].label}
-            </span>
-            <ChevronRight size={10} />
-            <span>{PAGES[activePage].sublabel}</span>
-          </div>
-
-          {/* Right — Stats + Controls */}
-          <div className="ml-auto flex items-center gap-2">
+          {/* Right controls */}
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             {/* Online indicator */}
             <div
-              className={`hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${isOnline ? "text-emerald-400" : "text-red-400"}`}
+              className={`hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-bold ${isOnline ? "text-emerald-400" : "text-red-400"}`}
             >
               {isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
               <span className="hidden md:inline">
@@ -215,14 +224,14 @@ const App = () => {
             <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.07] border border-white/[0.08]">
               <Droplets size={11} color="#E3A32E" />
               <span className="text-[11px] text-white/75 font-mono font-semibold">
-                {todayLitres.toFixed(1)}L today
+                {todayLitres.toFixed(1)}L
               </span>
             </div>
 
             <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.07] border border-white/[0.08]">
               <Users size={11} color="#43A67F" />
               <span className="text-[11px] text-white/75 font-semibold">
-                {farmers.length}
+                {clients.length}
               </span>
             </div>
 
@@ -230,7 +239,6 @@ const App = () => {
               {todayDateLabel}
             </div>
 
-            {/* Refresh */}
             <motion.button
               onClick={fetchDashboardData}
               disabled={isFetching}
@@ -241,7 +249,6 @@ const App = () => {
               <Loader2 size={14} className={isFetching ? "animate-spin" : ""} />
             </motion.button>
 
-            {/* Logout */}
             <motion.button
               onClick={logout}
               whileTap={{ scale: 0.95 }}
@@ -269,7 +276,6 @@ const App = () => {
 
       {/* ══ CONTENT ══ */}
       <main className="flex-1 relative overflow-hidden">
-        {/* Global loading overlay */}
         <AnimatePresence>
           {isFetching && entries.length === 0 && (
             <motion.div
@@ -289,7 +295,7 @@ const App = () => {
                 <Droplets size={36} color="#C8891C" />
               </motion.div>
               <div className="mt-4 text-[13px] font-bold uppercase tracking-[0.15em] text-[#0D1B2A]">
-                Syncing Secure Data
+                Syncing Data
               </div>
               <div className="mt-1 text-[10px] text-[#8A9BB0] font-medium">
                 Connecting to Tejas Dairy servers...
@@ -311,7 +317,7 @@ const App = () => {
               className="h-full"
             >
               <OperatorDashboard
-                farmers={farmers}
+                clients={clients}
                 entries={entries}
                 setEntries={setEntries}
               />
@@ -328,8 +334,8 @@ const App = () => {
               className="h-full"
             >
               <ManagementPage
-                farmers={farmers}
-                setFarmers={setFarmers}
+                clients={clients}
+                setClients={setClients}
                 entries={entries}
               />
             </motion.div>

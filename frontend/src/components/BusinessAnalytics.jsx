@@ -12,28 +12,25 @@ import {
   Pie,
   Cell,
   Legend,
-  BarChart,
-  Bar,
 } from "recharts";
 import {
   TrendingUp,
   Droplets,
   IndianRupee,
   Activity,
-  Users,
-  BarChart3,
   Clock,
+  BarChart3,
   Award,
 } from "lucide-react";
 
 const FAT_RANGES = [
   { label: "Premium ≥5%", min: 5, max: 99, color: "#0D1B2A" },
-  { label: "Good 4.5-5%", min: 4.5, max: 5, color: "#C8891C" },
-  { label: "Average 4-4.5%", min: 4, max: 4.5, color: "#166B4D" },
+  { label: "Good 4.5–5%", min: 4.5, max: 5, color: "#C8891C" },
+  { label: "Average 4–4.5%", min: 4, max: 4.5, color: "#166B4D" },
   { label: "Below <4%", min: 0, max: 4, color: "#B0C4D8" },
 ];
 
-const Tooltip_ = ({ active, payload, label }) => {
+const ChartTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-white border border-[#E8E0D0] rounded-xl px-3.5 py-2.5 shadow-[0_4px_20px_rgba(9,22,41,0.12)]">
@@ -88,7 +85,7 @@ const KPICard = ({
         </div>
       )}
     </div>
-    {trend !== undefined && (
+    {trend !== undefined && trend !== null && (
       <div
         className={`text-[10px] font-black px-1.5 py-0.5 rounded-[5px] ${trend >= 0 ? "text-[#166B4D] bg-[#F0F7F3]" : "text-red-600 bg-red-50"}`}
       >
@@ -99,7 +96,7 @@ const KPICard = ({
   </motion.div>
 );
 
-const BusinessAnalytics = ({ farmers, entries }) => {
+const BusinessAnalytics = ({ clients, entries }) => {
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1);
@@ -137,7 +134,6 @@ const BusinessAnalytics = ({ farmers, entries }) => {
     [entries],
   );
 
-  // Top clients by volume
   const topClients = useMemo(() => {
     const map = {};
     entries.forEach((e) => {
@@ -150,10 +146,10 @@ const BusinessAnalytics = ({ farmers, entries }) => {
       .sort((a, b) => b.volume - a.volume)
       .slice(0, 5)
       .map((c) => {
-        const farmer = farmers.find((f) => f.id === c.id || f._id === c.id);
-        return { ...c, name: farmer?.name || "Unknown" };
+        const client = clients.find((f) => f.id === c.id || f._id === c.id);
+        return { ...c, name: client?.name || "Unknown" };
       });
-  }, [entries, farmers]);
+  }, [entries, clients]);
 
   const totalLtrs = entries.reduce((s, e) => s + (e.ltrs || 0), 0);
   const totalAmount = entries.reduce((s, e) => s + (e.amount || 0), 0);
@@ -228,7 +224,7 @@ const BusinessAnalytics = ({ farmers, entries }) => {
           initial={{ opacity: 0, x: -12 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2 }}
-          className="flex-1 bg-white rounded-3xl border border-[#E8E0D0] shadow-sm p-4 flex flex-col min-h-[260px]"
+          className="flex-1 bg-white rounded-3xl border border-[#E8E0D0] shadow-sm p-4 flex flex-col min-h-[240px]"
         >
           <div className="flex items-center gap-2.5 mb-4">
             <div
@@ -247,7 +243,7 @@ const BusinessAnalytics = ({ farmers, entries }) => {
               <div className="text-[10px] text-[#8A9BB0]">Last 14 days</div>
             </div>
           </div>
-          <div className="flex-1 min-h-[180px]">
+          <div className="flex-1 min-h-[160px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={lineData}
@@ -273,7 +269,7 @@ const BusinessAnalytics = ({ farmers, entries }) => {
                   tickLine={false}
                   axisLine={false}
                 />
-                <Tooltip content={<Tooltip_ />} />
+                <Tooltip content={<ChartTooltip />} />
                 <Line
                   type="monotone"
                   dataKey="Litres"
@@ -297,13 +293,13 @@ const BusinessAnalytics = ({ farmers, entries }) => {
           </div>
         </motion.div>
 
-        <div className="flex flex-col gap-3 xl:w-[520px] shrink-0">
+        <div className="flex flex-col gap-3 xl:w-[480px] shrink-0">
           {/* Pie Chart */}
           <motion.div
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.25 }}
-            className="flex-1 bg-white rounded-3xl border border-[#E8E0D0] shadow-sm p-4 flex flex-col min-h-[200px]"
+            className="flex-1 bg-white rounded-3xl border border-[#E8E0D0] shadow-sm p-4 flex flex-col min-h-[180px]"
           >
             <div className="flex items-center gap-2.5 mb-3">
               <div className="w-7 h-7 rounded-[8px] flex items-center justify-center bg-[#0D1B2A]">
@@ -319,7 +315,7 @@ const BusinessAnalytics = ({ farmers, entries }) => {
                 <div className="text-[10px] text-[#8A9BB0]">Quality bands</div>
               </div>
             </div>
-            <div className="flex-1 min-h-[140px]">
+            <div className="flex-1 min-h-[130px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -390,7 +386,7 @@ const BusinessAnalytics = ({ farmers, entries }) => {
                           }}
                         />
                       </div>
-                      <div className="text-[10px] font-mono font-black text-[#0D1B2A] w-16 text-right shrink-0">
+                      <div className="text-[10px] font-mono font-black text-[#0D1B2A] w-14 text-right shrink-0">
                         {c.volume.toFixed(0)}L
                       </div>
                     </div>

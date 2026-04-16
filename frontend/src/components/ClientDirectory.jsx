@@ -5,7 +5,6 @@ import {
   Phone,
   MapPin,
   Hash,
-  IndianRupee,
   Upload,
   Download,
   Search,
@@ -17,48 +16,25 @@ import {
 } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
 
-const ClientDirectory = ({
-  farmers: clients = [],
-  setFarmers: setClients,
-  entries = [],
-}) => {
+const ClientDirectory = ({ clients = [], setClients, entries = [] }) => {
   const { axios, toast } = useAppContext();
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState(null);
   const [csvError, setCsvError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [sortBy, setSortBy] = useState("name"); // name | revenue | volume
+  const [sortBy, setSortBy] = useState("name");
   const fileRef = useRef(null);
 
-  useEffect(() => {
-    const fetchClients = async () => {
-      setIsLoading(true);
-      try {
-        const res = await axios.get("/api/owner/clients");
-        if (res.data.success) {
-          setClients(res.data.data.map((c) => ({ ...c, id: c._id || c.id })));
-        }
-      } catch (err) {
-        toast.error(err.response?.data?.message || "Failed to load clients.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchClients();
-  }, []); // eslint-disable-line
-
   const stats = (clientId) => {
-    const clientEntries = entries.filter(
-      (e) => (e.clientId || e.farmerId) === clientId,
-    );
+    const ce = entries.filter((e) => (e.clientId || e.farmerId) === clientId);
     return {
-      revenue: clientEntries.reduce((s, e) => s + e.amount, 0),
-      volume: clientEntries.reduce((s, e) => s + e.ltrs, 0),
-      pending: clientEntries
+      revenue: ce.reduce((s, e) => s + (e.amount || 0), 0),
+      volume: ce.reduce((s, e) => s + (e.ltrs || 0), 0),
+      pending: ce
         .filter((e) => !e.paid)
-        .reduce((s, e) => s + e.amount, 0),
-      sessions: clientEntries.length,
+        .reduce((s, e) => s + (e.amount || 0), 0),
+      sessions: ce.length,
     };
   };
 
@@ -85,21 +61,18 @@ const ClientDirectory = ({
       try {
         const lines = evt.target.result.split("\n").filter((l) => l.trim());
         if (lines.length < 2) {
-          setCsvError("CSV is empty or has no data rows.");
+          setCsvError("CSV is empty.");
           setIsImporting(false);
           return;
         }
-
         const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
         const nameIdx = headers.indexOf("name");
         const phoneIdx = headers.indexOf("phone");
-
         if (nameIdx === -1 || phoneIdx === -1) {
-          setCsvError("CSV must include 'name' and 'phone' columns.");
+          setCsvError("CSV must have 'name' and 'phone' columns.");
           setIsImporting(false);
           return;
         }
-
         const cols = {
           whatsapp: headers.indexOf("whatsapp"),
           address: headers.indexOf("address"),
@@ -124,17 +97,14 @@ const ClientDirectory = ({
             };
           })
           .filter((c) => c.name && c.phone);
-
         if (!parsed.length) {
           setCsvError("No valid rows found.");
           setIsImporting(false);
           return;
         }
-
         const toastId = toast.loading(`Importing ${parsed.length} clients...`);
         let count = 0;
         const added = [];
-
         for (const c of parsed) {
           try {
             const res = await axios.post("/api/owner/add-clients", c);
@@ -149,19 +119,14 @@ const ClientDirectory = ({
             /* skip duplicates */
           }
         }
-
-        if (count > 0) {
-          setClients((prev) => [...added, ...prev]);
-          toast.success(`Imported ${count} clients!`, { id: toastId });
-        } else {
-          toast.error("No clients imported. Check for duplicates.", {
-            id: toastId,
-          });
-        }
+        count > 0
+          ? (setClients((prev) => [...added, ...prev]),
+            toast.success(`Imported ${count} clients!`, { id: toastId }))
+          : toast.error("No clients imported.", { id: toastId });
         setCsvError("");
         e.target.value = "";
       } catch {
-        setCsvError("Failed to parse CSV. Check format.");
+        setCsvError("Failed to parse CSV.");
       } finally {
         setIsImporting(false);
       }
@@ -171,12 +136,12 @@ const ClientDirectory = ({
 
   const exportCSV = () => {
     const rows = [
-      "Serial ID,Name,Phone,WhatsApp,Address,Bank Account,IFSC,Volume (L),Revenue (₹),Pending (₹)",
+      "ID,Name,Phone,WhatsApp,Address,Volume (L),Revenue (₹),Pending (₹)",
     ];
     clients.forEach((c) => {
       const s = stats(c.id);
       rows.push(
-        `${c.serialId || ""},${c.name || ""},${c.phone || ""},${c.whatsapp || ""},${c.address || ""},${c.bankAccount || ""},${c.ifsc || ""},${s.volume.toFixed(1)},${s.revenue.toFixed(2)},${s.pending.toFixed(2)}`,
+        `${c.serialId || ""},${c.name || ""},${c.phone || ""},${c.whatsapp || ""},${c.address || ""},${s.volume.toFixed(1)},${s.revenue.toFixed(0)},${s.pending.toFixed(0)}`,
       );
     });
     const link = document.createElement("a");
@@ -191,41 +156,36 @@ const ClientDirectory = ({
   return (
     <div className="bg-white rounded-3xl border border-[#E8E0D0] shadow-[0_4px_20px_rgba(9,22,41,0.07)] flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#F5F0E8] bg-[#F7F4EF] shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-[#F5F0E8] bg-[#F7F4EF] shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-[8px] flex items-center justify-center bg-[#0D1B2A]">
             <Users size={13} color="#FAFAF5" />
           </div>
-          <div>
-            <span className="text-[11px] font-black uppercase tracking-[0.1em] text-[#0D1B2A]">
-              Client Directory
+          <span className="text-[11px] font-black uppercase tracking-[0.1em] text-[#0D1B2A]">
+            Client Directory{" "}
+            <span className="text-[#8A9BB0] font-medium normal-case">
+              ({clients.length})
             </span>
-            <span className="ml-2 text-[10px] text-[#8A9BB0]">
-              {clients.length} registered
-            </span>
-          </div>
+          </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Sort */}
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className="text-[10px] font-bold text-[#0D1B2A] border border-[#E8E0D0] rounded-[9px] px-2.5 py-1.5 bg-white outline-none cursor-pointer"
             style={{ fontFamily: "'Sora', system-ui, sans-serif" }}
           >
-            <option value="name">Sort: Name</option>
-            <option value="revenue">Sort: Revenue</option>
-            <option value="volume">Sort: Volume</option>
+            <option value="name">Name</option>
+            <option value="revenue">Revenue</option>
+            <option value="volume">Volume</option>
           </select>
-
-          {/* Search */}
           <div className="flex items-center gap-1.5 bg-white border border-[#E8E0D0] rounded-[9px] px-2.5 py-1.5">
             <Search size={11} color="#B0C4D8" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search clients…"
-              className="text-[11px] font-semibold text-[#0D1B2A] border-none outline-none bg-transparent w-28 placeholder:text-[#C8B99A]"
+              placeholder="Search…"
+              className="text-[11px] font-semibold text-[#0D1B2A] border-none outline-none bg-transparent w-20 sm:w-28 placeholder:text-[#C8B99A]"
               style={{ fontFamily: "'Sora', system-ui, sans-serif" }}
             />
             {search && (
@@ -234,8 +194,6 @@ const ClientDirectory = ({
               </button>
             )}
           </div>
-
-          {/* CSV Import */}
           <input
             ref={fileRef}
             type="file"
@@ -253,10 +211,8 @@ const ClientDirectory = ({
             ) : (
               <Upload size={11} />
             )}{" "}
-            Import CSV
+            CSV
           </button>
-
-          {/* Export */}
           <button
             onClick={exportCSV}
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] border border-[#B5DDCA] bg-[#F0F7F3] text-[#166B4D] text-[10px] font-black cursor-pointer hover:bg-[#D4EDE5] transition-colors"
@@ -264,16 +220,6 @@ const ClientDirectory = ({
             <Download size={11} /> Export
           </button>
         </div>
-      </div>
-
-      {/* CSV format hint */}
-      <div className="px-4 py-2 bg-[#FDF8EC] border-b border-[#F5D99E] shrink-0">
-        <p className="text-[9px] text-[#A86D15] font-medium">
-          CSV columns:{" "}
-          <span className="font-mono font-black">
-            name, phone, whatsapp, address, bankAccount, ifsc
-          </span>
-        </p>
       </div>
 
       {csvError && (
@@ -285,22 +231,15 @@ const ClientDirectory = ({
         </div>
       )}
 
-      {/* Table */}
+      {/* Responsive Table */}
       <div className="flex-1 overflow-auto">
-        <table className="w-full border-collapse" style={{ minWidth: 600 }}>
+        <table className="w-full border-collapse" style={{ minWidth: 500 }}>
           <thead className="sticky top-0 z-10">
             <tr className="bg-[#F7F4EF] border-b border-[#E8E0D0]">
-              {[
-                "Client",
-                "Contact",
-                "Location",
-                "Bank Info",
-                "Activity",
-                "",
-              ].map((h) => (
+              {["Client", "Contact", "Location", "Activity", ""].map((h) => (
                 <th
                   key={h}
-                  className="px-4 py-2.5 text-[9px] font-black text-[#8A9BB0] uppercase tracking-widest text-left"
+                  className="px-3 sm:px-4 py-2.5 text-[9px] font-black text-[#8A9BB0] uppercase tracking-widest text-left"
                 >
                   {h}
                 </th>
@@ -310,7 +249,7 @@ const ClientDirectory = ({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="text-center py-14">
+                <td colSpan={5} className="text-center py-14">
                   <div className="flex flex-col items-center gap-2 text-[#C8B99A]">
                     <motion.div
                       animate={{ rotate: 360 }}
@@ -323,7 +262,7 @@ const ClientDirectory = ({
                       <Droplets size={24} />
                     </motion.div>
                     <span className="text-[12px] font-semibold">
-                      Loading clients...
+                      Loading...
                     </span>
                   </div>
                 </td>
@@ -331,7 +270,7 @@ const ClientDirectory = ({
             ) : filtered.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={5}
                   className="text-center py-14 text-[12px] font-medium text-[#8A9BB0]"
                 >
                   {search
@@ -345,8 +284,8 @@ const ClientDirectory = ({
                 const s = stats(cId);
                 return (
                   <React.Fragment key={cId}>
-                    <tr className="hover:bg-[#FDFBF8] border-b border-[#F5F0E8] transition-colors group">
-                      <td className="px-4 py-3">
+                    <tr className="hover:bg-[#FDFBF8] border-b border-[#F5F0E8] transition-colors">
+                      <td className="px-3 sm:px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div
                             className="w-8 h-8 rounded-[9px] flex items-center justify-center text-white font-black text-sm shrink-0 uppercase"
@@ -372,49 +311,31 @@ const ClientDirectory = ({
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 sm:px-4 py-3">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#4A5B70]">
                           <Phone size={11} color="#B0C4D8" /> {c.phone}
                         </div>
-                        {c.whatsapp && c.whatsapp !== c.phone && (
-                          <div className="text-[10px] text-green-600 font-medium mt-0.5 pl-4">
-                            WA: {c.whatsapp}
-                          </div>
-                        )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 sm:px-4 py-3">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#4A5B70] max-w-[130px]">
                           <MapPin size={11} color="#B0C4D8" />
                           <span className="truncate">{c.address || "—"}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#4A5B70]">
-                          <Hash size={11} color="#B0C4D8" />
-                          {c.bankAccount
-                            ? `…${c.bankAccount.slice(-4)}`
-                            : "N/A"}
-                        </div>
-                        {c.ifsc && (
-                          <div className="text-[9px] font-mono text-[#8A9BB0] mt-0.5 pl-4">
-                            {c.ifsc}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 sm:px-4 py-3">
                         <div className="text-[10px] font-bold text-[#166B4D]">
-                          ₹{s.revenue.toFixed(0)} total
+                          ₹{s.revenue.toFixed(0)}
                         </div>
-                        <div className="text-[9px] text-[#8A9BB0] font-medium">
+                        <div className="text-[9px] text-[#8A9BB0]">
                           {s.volume.toFixed(1)}L · {s.sessions} entries
                         </div>
                         {s.pending > 0 && (
                           <div className="text-[9px] text-red-500 font-black">
-                            ₹{s.pending.toFixed(0)} pending
+                            ₹{s.pending.toFixed(0)} due
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 sm:px-4 py-3">
                         <button
                           onClick={() =>
                             setExpandedId(expandedId === cId ? null : cId)
@@ -438,12 +359,12 @@ const ClientDirectory = ({
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
                         >
-                          <td colSpan={6} className="px-4 pb-3 pt-1">
+                          <td colSpan={5} className="px-4 pb-3 pt-1">
                             <div className="bg-[#0D1B2A] rounded-[14px] p-4 text-white">
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 {[
                                   {
-                                    label: "Full Account No.",
+                                    label: "Account No.",
                                     value: c.bankAccount || "Not provided",
                                   },
                                   {
@@ -456,7 +377,7 @@ const ClientDirectory = ({
                                       c.whatsapp || c.phone || "Not provided",
                                   },
                                   {
-                                    label: "Full Address",
+                                    label: "Address",
                                     value: c.address || "Not provided",
                                   },
                                 ].map((item) => (

@@ -23,7 +23,6 @@ const Field = ({
   type = "text",
   error,
   disabled,
-  children,
 }) => {
   const [focused, setFocused] = useState(false);
   return (
@@ -31,36 +30,34 @@ const Field = ({
       <label className="text-[9px] font-black uppercase tracking-[0.13em] text-[#8A9BB0]">
         {label}
       </label>
-      {children || (
-        <motion.div
-          animate={{
-            borderColor: error ? "#FECACA" : focused ? "#C8891C" : "#E8E0D0",
-            boxShadow:
-              focused && !error ? "0 0 0 3px rgba(200,137,28,0.1)" : "none",
-            backgroundColor: focused ? "#fff" : "#FAFAF5",
-          }}
-          className="flex items-center gap-2.5 border rounded-[12px] px-3.5 py-[9px]"
-          style={{ opacity: disabled ? 0.65 : 1 }}
-        >
-          <Icon
-            size={13}
-            color={error ? "#F87171" : focused ? "#C8891C" : "#B0C4D8"}
-            className="shrink-0"
-          />
-          <input
-            type={type}
-            name={name}
-            value={value}
-            onChange={onChange}
-            disabled={disabled}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            placeholder={placeholder}
-            className="flex-1 border-none outline-none bg-transparent text-[13px] font-semibold text-[#0D1B2A] placeholder:text-[#C8B99A]"
-            style={{ fontFamily: "'Sora', system-ui, sans-serif" }}
-          />
-        </motion.div>
-      )}
+      <motion.div
+        animate={{
+          borderColor: error ? "#FECACA" : focused ? "#C8891C" : "#E8E0D0",
+          boxShadow:
+            focused && !error ? "0 0 0 3px rgba(200,137,28,0.1)" : "none",
+          backgroundColor: focused ? "#fff" : "#FAFAF5",
+        }}
+        className="flex items-center gap-2.5 border rounded-[12px] px-3.5 py-[9px]"
+        style={{ opacity: disabled ? 0.65 : 1 }}
+      >
+        <Icon
+          size={13}
+          color={error ? "#F87171" : focused ? "#C8891C" : "#B0C4D8"}
+          className="shrink-0"
+        />
+        <input
+          type={type}
+          name={name}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={placeholder}
+          className="flex-1 border-none outline-none bg-transparent text-[13px] font-semibold text-[#0D1B2A] placeholder:text-[#C8B99A]"
+          style={{ fontFamily: "'Sora', system-ui, sans-serif" }}
+        />
+      </motion.div>
       <AnimatePresence>
         {error && (
           <motion.p
@@ -86,11 +83,11 @@ const EMPTY = {
   ifsc: "",
 };
 
-const ClientRegistration = ({ farmers, onAddFarmer }) => {
+const ClientRegistration = ({ clients, onAddClient }) => {
   const { axios, toast } = useAppContext();
   const [form, setForm] = useState(EMPTY);
   const [samePhone, setSamePhone] = useState(false);
-  const [success, setSuccess] = useState(null); // holds registered client name
+  const [success, setSuccess] = useState(null);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
 
@@ -118,23 +115,22 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
     const e = {};
     if (!form.name.trim()) e.name = "Full name is required.";
     if (!/^\d{10}$/.test(form.phone))
-      e.phone = "Enter a valid 10-digit phone number.";
+      e.phone = "Enter a valid 10-digit number.";
     if (form.whatsapp && !/^\d{10}$/.test(form.whatsapp))
       e.whatsapp = "Enter a valid 10-digit WhatsApp number.";
     if (!form.address.trim()) e.address = "Village/address is required.";
     if (form.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifsc.toUpperCase()))
-      e.ifsc = "Invalid IFSC format (e.g. SBIN0012345).";
+      e.ifsc = "Invalid IFSC (e.g. SBIN0012345).";
     return e;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const validationErrors = validate();
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
+    const ve = validate();
+    if (Object.keys(ve).length > 0) {
+      setErrors(ve);
       return;
     }
-
     setIsLoading(true);
     setSuccess(null);
     try {
@@ -145,7 +141,7 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
           ...res.data.data,
           id: res.data.data._id || res.data.data.id,
         };
-        onAddFarmer(newClient);
+        onAddClient(newClient);
         setSuccess(newClient.name);
         toast.success(`${newClient.name} registered!`);
         setSamePhone(false);
@@ -179,7 +175,7 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
             Register New Client
           </div>
           <div className="text-[10px] text-[#8A9BB0] mt-0.5">
-            {farmers.length} clients currently active
+            {clients.length} clients currently active
           </div>
         </div>
       </div>
@@ -197,7 +193,7 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={14} color="#166B4D" />
                 <span className="text-[12px] font-black text-[#166B4D]">
-                  {success} registered successfully!
+                  {success} registered!
                 </span>
               </div>
               <button onClick={() => setSuccess(null)}>
@@ -208,7 +204,7 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
         )}
       </AnimatePresence>
 
-      {/* Form Fields */}
+      {/* Form */}
       <div className="flex flex-col gap-4">
         <Field
           icon={UserPlus}
@@ -221,15 +217,14 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
           disabled={isLoading}
         />
 
-        {/* Phone + WhatsApp */}
         <div className="grid grid-cols-2 gap-3">
           <Field
             icon={Phone}
-            label="Phone Number *"
+            label="Phone *"
             name="phone"
             value={form.phone}
             onChange={onChange}
-            placeholder="10-digit number"
+            placeholder="10-digit"
             type="tel"
             error={errors.phone}
             disabled={isLoading}
@@ -248,7 +243,7 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
                   className="w-3 h-3 cursor-pointer accent-[#C8891C]"
                 />
                 <span className="text-[9px] font-black text-[#8A9BB0] uppercase tracking-wide">
-                  Same as phone
+                  Same
                 </span>
               </label>
             </div>
@@ -294,7 +289,6 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
           disabled={isLoading}
         />
 
-        {/* Bank Details */}
         <div className="pt-3 border-t border-[#F5F0E8]">
           <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-[#C8B99A] mb-3">
             <Building2 size={10} /> Bank Details{" "}
@@ -303,7 +297,7 @@ const ClientRegistration = ({ farmers, onAddFarmer }) => {
           <div className="grid grid-cols-2 gap-3">
             <Field
               icon={Hash}
-              label="Account Number"
+              label="Account No."
               name="bankAccount"
               value={form.bankAccount}
               onChange={onChange}

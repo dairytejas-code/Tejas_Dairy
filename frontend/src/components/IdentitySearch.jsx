@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
 
-// Animated searching text that cycles through descriptive states
 const SearchingIndicator = ({ query }) => {
   const steps = [
     "Searching clients...",
@@ -24,13 +23,11 @@ const SearchingIndicator = ({ query }) => {
     "Fetching data...",
   ];
   const [idx, setIdx] = useState(0);
-
   useEffect(() => {
     setIdx(0);
     const iv = setInterval(() => setIdx((i) => (i + 1) % steps.length), 900);
     return () => clearInterval(iv);
   }, [query]);
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 4 }}
@@ -38,7 +35,6 @@ const SearchingIndicator = ({ query }) => {
       className="flex items-center gap-2 px-3.5 py-2 rounded-xl mt-2"
       style={{ background: "#FDF3E0", border: "1px solid #F5D99E" }}
     >
-      {/* Animated dots */}
       <div className="flex gap-0.5 shrink-0">
         {[0, 1, 2].map((i) => (
           <motion.div
@@ -62,23 +58,17 @@ const SearchingIndicator = ({ query }) => {
           {steps[idx]}
         </motion.span>
       </AnimatePresence>
-      {query && (
-        <span className="text-[10px] text-[#C8891C]/60 font-mono truncate max-w-[80px]">
-          "{query}"
-        </span>
-      )}
     </motion.div>
   );
 };
 
 const IdentitySearch = ({
-  farmers: clients = [],
-  selectedFarmer: selectedClient,
-  setSelectedFarmer: setSelectedClient,
+  clients = [],
+  selectedClient,
+  setSelectedClient,
   entries = [],
 }) => {
-  const { axios, toast } = useAppContext();
-
+  const { axios } = useAppContext();
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [focused, setFocused] = useState(false);
@@ -90,7 +80,6 @@ const IdentitySearch = ({
     setTimeout(() => inputRef.current?.focus(), 80);
   }, []);
 
-  // Debounced backend search
   useEffect(() => {
     if (!query.trim()) {
       setSuggestions([]);
@@ -100,7 +89,6 @@ const IdentitySearch = ({
     }
     setIsSearching(true);
     setNoResults(false);
-
     const timer = setTimeout(async () => {
       try {
         const res = await axios.get(
@@ -120,7 +108,6 @@ const IdentitySearch = ({
         setIsSearching(false);
       }
     }, 320);
-
     return () => clearTimeout(timer);
   }, [query, axios]);
 
@@ -131,7 +118,6 @@ const IdentitySearch = ({
     setFocused(false);
     setNoResults(false);
   };
-
   const clearSelection = () => {
     setSelectedClient(null);
     setQuery("");
@@ -140,7 +126,7 @@ const IdentitySearch = ({
     setTimeout(() => inputRef.current?.focus(), 60);
   };
 
-  // Derived stats
+  // Derived stats for hero
   const todayStr = new Date().toISOString().split("T")[0];
   const todayEntries = entries.filter((e) => e.date === todayStr);
   const todayLitres = todayEntries.reduce((s, e) => s + (e.ltrs || 0), 0);
@@ -151,7 +137,7 @@ const IdentitySearch = ({
 
   return (
     <div>
-      {/* ── Hero Block (only when no client selected) ── */}
+      {/* Hero Block */}
       <AnimatePresence mode="wait">
         {!selectedClient && (
           <motion.div
@@ -162,7 +148,6 @@ const IdentitySearch = ({
             transition={{ duration: 0.3, ease: "easeOut" }}
             className="mb-4"
           >
-            {/* Brand */}
             <div className="flex items-center gap-3 mb-4">
               <motion.div
                 initial={{ scale: 0.8, rotate: -10 }}
@@ -173,20 +158,13 @@ const IdentitySearch = ({
                   damping: 20,
                   delay: 0.05,
                 }}
-                className="relative w-12 h-12 rounded-[14px] flex items-center justify-center shrink-0"
-                style={{
-                  background:
-                    "linear-gradient(135deg, #0D1B2A 0%, #1B3350 100%)",
-                  boxShadow: "0 8px 24px rgba(9,22,41,0.25)",
-                }}
+                className="relative w-12 h-12 rounded-[14px] overflow-hidden shrink-0 shadow-[0_8px_24px_rgba(9,22,41,0.25)]"
               >
-                <div
-                  className="absolute top-0 left-0 right-0 h-[2px] rounded-t-[14px]"
-                  style={{
-                    background: "linear-gradient(90deg, #C8891C, #E3A32E)",
-                  }}
+                <img
+                  src="/logo.jpeg"
+                  alt="Tejas Dairy"
+                  className="w-full h-full object-cover"
                 />
-                <Droplets size={22} color="#E3A32E" strokeWidth={2} />
               </motion.div>
               <div>
                 <h1
@@ -204,7 +182,6 @@ const IdentitySearch = ({
               </div>
             </div>
 
-            {/* Stats strip */}
             <div className="grid grid-cols-3 gap-2 mb-3">
               {[
                 {
@@ -256,7 +233,6 @@ const IdentitySearch = ({
                 </motion.div>
               ))}
             </div>
-
             <p className="text-[11px] text-[#8A9BB0] text-center font-medium">
               Search by <span className="text-[#0D1B2A] font-bold">Name</span>,{" "}
               <span className="text-[#0D1B2A] font-bold">Phone</span>, or{" "}
@@ -266,9 +242,8 @@ const IdentitySearch = ({
         )}
       </AnimatePresence>
 
-      {/* ── Search Card ── */}
+      {/* Search Card */}
       <div className="bg-white rounded-3xl border border-[#E8E0D0] shadow-[0_4px_20px_rgba(9,22,41,0.07)] p-4">
-        {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <div
@@ -335,14 +310,12 @@ const IdentitySearch = ({
             )}
           </motion.div>
 
-          {/* Searching indicator */}
           <AnimatePresence>
             {isSearching && query.trim() && (
               <SearchingIndicator query={query} />
             )}
           </AnimatePresence>
 
-          {/* No results */}
           <AnimatePresence>
             {noResults && !isSearching && query.trim() && (
               <motion.div
@@ -352,12 +325,11 @@ const IdentitySearch = ({
                 className="mt-2 px-3.5 py-2.5 rounded-xl text-[11px] font-semibold text-[#8A9BB0]"
                 style={{ background: "#F5F0E8", border: "1px solid #E8E0D0" }}
               >
-                No clients found for "{query}" — try a different search.
+                No clients found for "{query}"
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* Dropdown suggestions */}
           <AnimatePresence>
             {suggestions.length > 0 && !isSearching && (
               <motion.div
@@ -493,7 +465,6 @@ const IdentitySearch = ({
         </AnimatePresence>
       </div>
 
-      {/* Bottom hint */}
       {!selectedClient && (
         <motion.div
           initial={{ opacity: 0 }}

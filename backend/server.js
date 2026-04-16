@@ -11,6 +11,12 @@ dotenv.config();
 const app = express();
 
 /* ──────────────────────────────────
+   Trust Proxy (Crucial for Rate Limiting in Production)
+────────────────────────────────── */
+// Required if hosting on Render, Railway, Heroku, etc.
+app.set("trust proxy", 1);
+
+/* ──────────────────────────────────
    Security Headers
 ────────────────────────────────── */
 app.use(
@@ -22,10 +28,10 @@ app.use(
 /* ──────────────────────────────────
    CORS
 ────────────────────────────────── */
+// FIX: Combined default URLs into one comma-separated string
 const ALLOWED_ORIGINS = (
   process.env.ALLOWED_ORIGINS ||
-  "https://tejas-dairy.vercel.app" ||
-  "http://localhost:5173"
+  "https://tejas-dairy.vercel.app,http://localhost:5173"
 )
   .split(",")
   .map((o) => o.trim());
@@ -55,7 +61,7 @@ app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 // Global limiter
 app.use(
   rateLimit({
-    windowMs: 1 * 60 * 1000, // 15 min window
+    windowMs: 15 * 60 * 1000, // FIX: Changed to actually be 15 minutes
     max: 300, // Limit each IP to 300 requests per window
     standardHeaders: true,
     legacyHeaders: false,
@@ -78,11 +84,6 @@ const authLimiter = rateLimit({
 
 // Apply strict limiter specifically to the login route BEFORE mounting the main router
 app.use("/api/owner/login", authLimiter);
-
-/* ──────────────────────────────────
-   Database
-────────────────────────────────── */
-await connectDB();
 
 /* ──────────────────────────────────
    Routes
@@ -113,7 +114,7 @@ app.use((req, res) => {
 app.use((err, req, res, _next) => {
   console.error("[ERROR]", err.message);
 
-  // Catch CORS errors specifically so they don't break the frontend completely silently
+  // Catch CORS errors specifically so they don't break the frontend silently
   if (err.message.includes("CORS blocked")) {
     return res
       .status(403)
@@ -128,11 +129,20 @@ app.use((err, req, res, _next) => {
 });
 
 /* ──────────────────────────────────
-   Start
+   Start Database & Server
 ────────────────────────────────── */
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(
-    `\nTejas Dairy API — Port ${PORT} | ${new Date().toLocaleString("en-IN")}\n`,
-  );
-});
+
+// FIX: Wait for the database to connect before listening for requests
+connectDB()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(
+        `\nTejas Dairy API — Port ${PORT} | ${new Date().toLocaleString("en-IN")}\n`,
+      );
+    });
+  })
+  .catch((err) => {
+    console.error("Failed to connect to Database. Server shutting down.", err);
+    process.exit(1);
+  });
