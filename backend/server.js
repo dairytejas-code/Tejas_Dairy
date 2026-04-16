@@ -22,7 +22,11 @@ app.use(
 /* ──────────────────────────────────
    CORS
 ────────────────────────────────── */
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
+const ALLOWED_ORIGINS = (
+  process.env.ALLOWED_ORIGINS ||
+  "https://tejas-dairy.vercel.app" ||
+  "http://localhost:5173"
+)
   .split(",")
   .map((o) => o.trim());
 
