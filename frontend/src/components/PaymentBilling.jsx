@@ -34,10 +34,11 @@ const getDairyCycle = () => {
   return { from, to };
 };
 
-/* ─── Light Theme PDF Generation Helper ─── */
+/* ─── Black & White "Code Style" PDF Generation Helper ─── */
 const buildPDF = async (
   selectedClient,
   groupedData,
+  ledgerEntries,
   totalVolume,
   totalAmount,
   from,
@@ -48,72 +49,67 @@ const buildPDF = async (
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const todayStr = new Date().toISOString().split("T")[0];
 
-  // Watermark (Very faint)
-  doc.setTextColor(248, 250, 252);
-  doc.setFontSize(60);
-  doc.setFont("helvetica", "bold");
-  doc.text("TEJAS DAIRY", 105, 155, { align: "center", angle: 45 });
+  // 1. Add Watermark from /logo.jpeg
+  try {
+    const img = new Image();
+    img.src = "/logo.jpeg";
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+    });
+    // Set opacity to 10% for the watermark
+    doc.setGState(new doc.GState({ opacity: 0.1 }));
+    // Center the watermark (adjust dimensions as needed based on your logo aspect ratio)
+    doc.addImage(img, "JPEG", 55, 90, 100, 100);
+    // Reset opacity to 100% for text
+    doc.setGState(new doc.GState({ opacity: 1.0 }));
+  } catch (err) {
+    console.error(
+      "Could not load /logo.jpeg for watermark. Make sure it exists in the public folder.",
+    );
+    // Failsafe text watermark if image fails
+    doc.setGState(new doc.GState({ opacity: 0.05 }));
+    doc.setFontSize(60);
+    doc.setFont("courier", "bold");
+    doc.text("TEJAS DAIRY", 105, 150, { align: "center", angle: 45 });
+    doc.setGState(new doc.GState({ opacity: 1.0 }));
+  }
 
-  // Header band (Light gray)
-  doc.setFillColor(245, 245, 245);
-  doc.rect(0, 0, 210, 22, "F");
+  // 2. Header (Pure B&W Code Font)
+  doc.setTextColor(0, 0, 0); // Pure Black
+  doc.setFont("courier", "bold");
 
-  doc.setFontSize(16);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(13, 27, 42); // Navy text
-  doc.text("TEJAS DAIRY", 105, 10, { align: "center" });
+  doc.setFontSize(18);
+  doc.text("TEJAS DAIRY", 105, 15, { align: "center" });
 
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(100, 116, 139); // Slate text
-  doc.text("Authorized Milk Collection Statement", 105, 15, {
+  doc.setFontSize(10);
+  doc.setFont("courier", "normal");
+  doc.text("Makanur, Haveri Dist, Karnataka - 581123", 105, 21, {
     align: "center",
   });
 
-  doc.setTextColor(51, 65, 85);
-  doc.setFontSize(8);
-  doc.text(
-    "Building No 386/2, Makanur Main Road, Near Sri Nandi Medicals",
-    105,
-    28,
-    { align: "center" },
-  );
-  doc.text(
-    "Makanur, Haveri Dist, Karnataka — 581123  |  GSTIN: 29GFIPB3620A1ZY",
-    105,
-    33,
-    { align: "center" },
-  );
-
-  // Soft Gold Divider
-  doc.setDrawColor(200, 137, 28);
+  // Top Divider
+  doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.5);
-  doc.line(14, 38, 196, 38);
+  doc.line(14, 25, 196, 25);
 
-  // Client Details
+  // 3. Client Details
+  doc.setFont("courier", "bold");
   doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(13, 27, 42);
-  doc.text(`Client: ${selectedClient.name}`, 14, 45);
+  doc.text(`CLIENT : ${selectedClient.name.toUpperCase()}`, 14, 32);
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text(`Serial ID: ${selectedClient.serialId}`, 14, 51);
-  doc.text(`Period: ${from}  to  ${to}`, 14, 57);
+  doc.setFont("courier", "normal");
+  doc.text(`ID     : ${selectedClient.serialId}`, 14, 38);
+  doc.text(`PERIOD : ${from} TO ${to}`, 14, 44);
 
-  doc.text(
-    `Bank A/C: ${selectedClient.bankAccount || "Not Provided"}`,
-    120,
-    45,
-  );
-  doc.text(`IFSC: ${selectedClient.ifsc || "Not Provided"}`, 120, 51);
-  doc.text(`Generated On: ${todayStr}`, 120, 57);
+  doc.text(`BANK A/C: ${selectedClient.bankAccount || "N/A"}`, 120, 32);
+  doc.text(`IFSC    : ${selectedClient.ifsc || "N/A"}`, 120, 38);
+  doc.text(`DATE    : ${todayStr}`, 120, 44);
 
-  // Light gray divider
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.5);
-  doc.line(14, 62, 196, 62);
+  // Bottom Divider
+  doc.line(14, 48, 196, 48);
 
+  // 4. Build Table Data
   const tableBody = [];
   groupedData.forEach((row) => {
     if (row.AM) {
@@ -121,103 +117,80 @@ const buildPDF = async (
         {
           content: row.date,
           rowSpan: row.AM && row.PM ? 2 : 1,
-          styles: {
-            valign: "middle",
-            fontStyle: "bold",
-            textColor: [13, 27, 42],
-          },
+          styles: { valign: "middle" },
         },
         "AM",
-        row.AM.kgs?.toFixed(1) ?? "-",
         row.AM.ltrs.toFixed(1),
         row.AM.fat.toFixed(1),
         row.AM.snf.toFixed(1),
         row.AM.rate.toFixed(2),
-        {
-          content: row.AM.amount.toFixed(2),
-          styles: { fontStyle: "bold", textColor: [13, 27, 42] },
-        },
+        row.AM.amount.toFixed(2),
       ]);
     }
     if (row.PM) {
       const pmRow = [
         "PM",
-        row.PM.kgs?.toFixed(1) ?? "-",
         row.PM.ltrs.toFixed(1),
         row.PM.fat.toFixed(1),
         row.PM.snf.toFixed(1),
         row.PM.rate.toFixed(2),
-        {
-          content: row.PM.amount.toFixed(2),
-          styles: { fontStyle: "bold", textColor: [13, 27, 42] },
-        },
+        row.PM.amount.toFixed(2),
       ];
-      if (!row.AM)
-        pmRow.unshift({
-          content: row.date,
-          styles: { fontStyle: "bold", textColor: [13, 27, 42] },
-        });
+      if (!row.AM) pmRow.unshift(row.date);
       tableBody.push(pmRow);
     }
   });
 
+  // 5. Render Table
   autoTable(doc, {
-    startY: 66,
-    head: [
-      [
-        "Date",
-        "Shift",
-        "Kgs",
-        "Ltrs",
-        "Fat%",
-        "SNF%",
-        "Rate (Rs)",
-        "Amount (Rs)",
-      ],
-    ],
+    startY: 52,
+    head: [["DATE", "SHIFT", "LITRES", "FAT%", "SNF%", "RATE", "AMOUNT"]],
     body: tableBody,
-    theme: "grid",
+    theme: "plain", // Removes all background colors
     styles: {
-      font: "helvetica",
+      font: "courier",
       fontSize: 9,
       halign: "center",
       cellPadding: 3,
-      lineColor: [226, 232, 240], // Light border
-      textColor: [51, 65, 85], // Dark slate text
-    },
-    headStyles: {
-      fillColor: [241, 245, 249], // Very light slate gray header
-      textColor: [13, 27, 42], // Navy text
-      fontStyle: "bold",
+      textColor: 0,
+      lineColor: 0,
       lineWidth: 0.1,
     },
-    alternateRowStyles: { fillColor: [250, 250, 250] }, // Barely visible alternate row
-    columnStyles: { 0: { halign: "left" }, 7: { halign: "right" } },
+    headStyles: {
+      fontStyle: "bold",
+      fillColor: 0, // Black background for header
+      textColor: 255, // White text for header
+    },
+    columnStyles: {
+      0: { halign: "left" },
+      6: { halign: "right", fontStyle: "bold" },
+    },
   });
 
+  // 6. Calculate Averages for Summary
+  const validEntries = ledgerEntries.filter((e) => e.ltrs > 0);
+  const avgFat = validEntries.length
+    ? validEntries.reduce((s, e) => s + e.fat, 0) / validEntries.length
+    : 0;
+  const avgSnf = validEntries.length
+    ? validEntries.reduce((s, e) => s + e.snf, 0) / validEntries.length
+    : 0;
+
+  // 7. Footer Summary Box
   const finalY = doc.lastAutoTable.finalY + 8;
 
-  // Footer Summary Box (Light Theme)
-  doc.setDrawColor(200, 137, 28); // Gold border
+  doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.5);
-  doc.setFillColor(255, 250, 240); // Very light gold background
-  doc.roundedRect(14, finalY, 182, 20, 2, 2, "FD");
+  doc.rect(14, finalY, 182, 16); // Clean black border box
 
-  doc.setFont("helvetica", "bold");
+  doc.setFont("courier", "bold");
   doc.setFontSize(10);
-  doc.setTextColor(13, 27, 42); // Navy
-  doc.text(`Total Volume: ${totalVolume.toFixed(1)} Litres`, 20, finalY + 8);
 
-  doc.setFontSize(12);
-  doc.setTextColor(200, 137, 28); // Gold
-  doc.text(`Total Amount: Rs. ${totalAmount.toFixed(2)}`, 20, finalY + 14);
-
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "italic");
-  doc.setTextColor(100, 116, 139);
-  doc.text("Thank you for your partnership — Tejas Dairy", 190, finalY + 12, {
-    align: "right",
-  });
+  // Align items neatly in the box
+  doc.text(`TOTAL LTR: ${totalVolume.toFixed(1)}`, 20, finalY + 10);
+  doc.text(`AVG FAT: ${avgFat.toFixed(1)}%`, 65, finalY + 10);
+  doc.text(`AVG SNF: ${avgSnf.toFixed(1)}%`, 110, finalY + 10);
+  doc.text(`TOTAL AMT: RS.${totalAmount.toFixed(2)}`, 150, finalY + 10);
 
   return doc;
 };
@@ -233,7 +206,7 @@ const buildWhatsAppMsg = (
 ) => {
   const name = selectedClient?.name || "";
   const id = selectedClient?.serialId || "";
-  return `*ತೇಜಸ್ ಡೈರಿ — TEJAS DAIRY*\n\nನಮಸ್ಕಾರ ${name} ಅವರೇ 🙏\n\n*🥛 ಹಾಲಿನ ಬಿಲ್ | Milk Bill*\n━━━━━━━━━━━━━━━━━\n*Client ID:* ${id}\n*ಅವಧಿ:* ${from} → ${to}\n\n*ಒಟ್ಟು ಹಾಲು:* ${totalVolume.toFixed(1)} Litres\n*ಒಟ್ಟು ಮೊತ್ತ:* ₹${totalAmount.toFixed(2)}\n*ಸ್ಥಿತಿ:* ${allPaid ? "✅ ಪಾವತಿ ಆಗಿದೆ (Paid)" : "⏳ ಬಾಕಿ ಇದೆ (Pending)"}\n━━━━━━━━━━━━━━━━━\nಧನ್ಯವಾದಗಳು | Thank you 🙏\n\n— *Tejas Dairy, Makanur*`;
+  return `*TEJAS DAIRY*\n\nBill for: ${name} (${id})\nPeriod: ${from} to ${to}\n\n*Total Milk:* ${totalVolume.toFixed(1)} Ltrs\n*Total Amount:* ₹${totalAmount.toFixed(2)}\n*Status:* ${allPaid ? "Paid" : "Pending"}\n\nPlease find the detailed bill attached.\n— Tejas Dairy`;
 };
 
 const TH =
@@ -248,7 +221,7 @@ const PaymentBilling = ({
 }) => {
   const { axios, apiRequest, toast } = useAppContext();
 
-  // Initialize with the standard dairy cycle (e.g., 1st-10th, 11th-20th)
+  // Initialize with the standard dairy cycle
   const initialCycle = getDairyCycle();
   const [dateMode, setDateMode] = useState("TEN_DAYS");
   const [from, setFrom] = useState(initialCycle.from);
@@ -352,10 +325,7 @@ const PaymentBilling = ({
       });
 
       if (res.success) {
-        // 1. Update Local Table visually
         setLedgerEntries((prev) => prev.map((e) => ({ ...e, paid: true })));
-
-        // 2. Update Global App entries (so Dashboard updates instantly)
         setEntries((prev) =>
           prev.map((e) => {
             const eId = e.clientId || e.farmerId;
@@ -367,7 +337,7 @@ const PaymentBilling = ({
         toast.success(res.message || "Marked as paid!");
       }
     } catch {
-      /* toast handled by apiRequest */
+      // toast handled by apiRequest
     } finally {
       setIsMarkingPaid(false);
     }
@@ -381,6 +351,7 @@ const PaymentBilling = ({
       const doc = await buildPDF(
         selectedClient,
         groupedData,
+        ledgerEntries,
         totalVolume,
         totalAmount,
         from,
@@ -398,7 +369,15 @@ const PaymentBilling = ({
     } finally {
       setIsGeneratingPDF(false);
     }
-  }, [selectedClient, groupedData, totalVolume, totalAmount, from, to]);
+  }, [
+    selectedClient,
+    groupedData,
+    ledgerEntries,
+    totalVolume,
+    totalAmount,
+    from,
+    to,
+  ]);
 
   const handlePreview = async () => {
     const result = await generateAndCachePDF();
@@ -444,6 +423,7 @@ const PaymentBilling = ({
       const doc = await buildPDF(
         selectedClient,
         groupedData,
+        ledgerEntries,
         totalVolume,
         totalAmount,
         from,
@@ -580,7 +560,6 @@ const PaymentBilling = ({
               </tr>
             </thead>
             <tbody>
-              {/* If fetching data, show beautiful inline loader */}
               {isFetchingLedger ? (
                 <tr>
                   <td colSpan={7} className="py-16 text-center bg-white">

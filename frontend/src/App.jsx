@@ -145,11 +145,8 @@ const App = () => {
             <motion.div
               whileHover={{ scale: 1.05, rotate: -3 }}
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] flex items-center justify-center shadow-[0_0_16px_rgba(200,137,28,0.4)]"
-              style={{
-                background: "linear-gradient(135deg, #C8891C, #E3A32E)",
-              }}
             >
-              <Droplets size={16} color="#fff" strokeWidth={2.5} />
+              <img src="logo.jpeg" alt="" className=" rounded-full" />
             </motion.div>
             <div className="hidden xs:block">
               <div

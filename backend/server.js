@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import dotenv from "dotenv";
-import connectDB from "./config/MongoDB.js";
+import connectDB from "./config/mongoDB.js";
 import router from "./routes/AppRouter.js";
 
 dotenv.config();
